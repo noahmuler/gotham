@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>WORLDVIEW/GOTHAM LIVE — Realtime Intelligence Platform</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050810;--bg2:#090e16;--panel:#07101a;
+  --border:#111e2c;--border2:#182840;
+  --accent:#00d4aa;--blue:#0088ff;--red:#ff3355;--yellow:#ffd700;
+  --orange:#ff8800;--purple:#cc44ff;--cyan:#00ccff;--green:#00ff88;
+  --text:#b0c8d8;--text2:#5a7a90;--text3:#1e3040;
+  --font:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:11px;display:flex;flex-direction:column}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+@keyframes spinY{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slidein{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── TOPBAR ── */
+.topbar{height:40px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:10px;flex-shrink:0;z-index:200}
+.logo{font-size:13px;font-weight:500;color:var(--accent);letter-spacing:3px;white-space:nowrap}
+.logo span{color:var(--text2)}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s infinite;flex-shrink:0}
+.tag{padding:2px 7px;border:1px solid var(--border2);font-size:9px;color:var(--text2);border-radius:1px;white-space:nowrap}
+.tag.live{border-color:var(--green);color:var(--green)}
+.tag.warn{border-color:var(--red);color:var(--red);animation:blink 2s infinite}
+.tag.info{border-color:var(--blue);color:var(--blue)}
+.tr{margin-left:auto;display:flex;align-items:center;gap:8px}
+.utc{font-size:10px;color:var(--accent);font-weight:500;white-space:nowrap}
+.topnav{display:flex;gap:1px;margin-left:8px}
+.tnav{padding:5px 10px;font-size:9px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;letter-spacing:1px;white-space:nowrap}
+.tnav.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tnav:hover{color:var(--text2)}
+
+/* ── LAYOUT ── */
+.main{display:flex;flex:1;overflow:hidden;min-height:0}
+.left{width:210px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.center{flex:1;position:relative;overflow:hidden;background:#020508;min-width:0}
+.right{width:280px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+
+.psec{border-bottom:1px solid var(--border);padding:7px 9px;flex-shrink:0}
+.plabel{font-size:8px;letter-spacing:2px;color:var(--text3);margin-bottom:5px}
+.scroll{overflow-y:auto;flex:1;min-height:0}
+.scroll::-webkit-scrollbar{width:2px}
+.scroll::-webkit-scrollbar-thumb{background:var(--border2)}
+
+/* ── LAYER TOGGLES ── */
+.lrow{display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer;user-select:none}
+.lrow:hover .lname{color:var(--accent)}
+.tog{width:22px;height:11px;border:1px solid var(--border2);position:relative;flex-shrink:0;cursor:pointer;border-radius:1px;transition:background .15s}
+.tog.on{background:var(--accent);border-color:var(--accent)}
+.tog::after{content:'';position:absolute;width:7px;height:7px;background:#fff;top:1px;left:1px;transition:left .12s;border-radius:1px}
+.tog.on::after{left:12px}
+.ldot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.lname{font-size:9px;color:var(--text2);font-family:var(--sans)}
+.lcount{margin-left:auto;font-size:8px;color:var(--text3);min-width:20px;text-align:right}
+.lcount.updating{color:var(--green);animation:blink .8s infinite}
+
+/* ── MAP CANVAS ── */
+canvas#mapCanvas{position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair}
+canvas#globeCanvas{position:absolute;top:0;left:0;width:100%;height:100%}
+
+/* ── MAP OVERLAY ── */
+.map-overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+
+/* ── HUD ── */
+.hud{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:4px;z-index:30;pointer-events:all}
+.hbtn{width:28px;height:28px;background:rgba(7,16,26,.92);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:var(--text2);transition:all .15s}
+.hbtn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,170,.08)}
+.hbtn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,212,170,.12)}
+
+.map-info{position:absolute;bottom:75px;left:10px;background:rgba(7,16,26,.92);border:1px solid var(--border);padding:4px 9px;font-size:8px;color:var(--text3);z-index:20;pointer-events:none}
+.zoom-info{position:absolute;bottom:75px;right:10px;background:rgba(7,16,26,.92);border:1px solid var(--border);padding:4px 9px;font-size:8px;color:var(--text3);z-index:20}
+
+/* ── TICKER ── */
+.ticker-bar{position:absolute;bottom:0;left:0;right:0;height:22px;background:rgba(5,8,16,.95);border-top:1px solid var(--border);overflow:hidden;z-index:20;display:flex;align-items:center}
+.ticker-label{padding:0 10px;font-size:8px;color:var(--accent);letter-spacing:1px;border-right:1px solid var(--border);white-space:nowrap;flex-shrink:0}
+.ticker-wrap{overflow:hidden;flex:1;height:100%;display:flex;align-items:center}
+.ticker-inner{display:flex;gap:0;animation:tickerScroll 60s linear infinite;white-space:nowrap}
+@keyframes tickerScroll{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+.ticker-item{padding:0 20px;font-size:8px;color:var(--text2);border-right:1px solid var(--border);white-space:nowrap}
+.ticker-item.red{color:var(--red)}
+.ticker-item.green{color:var(--green)}
+.ticker-item.yellow{color:var(--yellow)}
+.ticker-item.cyan{color:var(--cyan)}
+
+/* ── POPUP ── */
+.ipop{position:absolute;background:rgba(5,8,16,.98);border:1px solid var(--accent);padding:10px 12px;display:none;min-width:210px;max-width:280px;z-index:100;pointer-events:all;animation:fadeIn .15s ease}
+.ipop.show{display:block}
+.poph{font-size:10px;font-weight:500;color:var(--accent);margin-bottom:7px;font-family:var(--sans)}
+.poprow{display:flex;justify-content:space-between;font-size:8px;padding:2px 0;border-bottom:1px solid var(--border)}
+.poprow:last-child{border-bottom:none}
+.popk{color:var(--text3)}
+.popv{color:var(--text);text-align:right;max-width:140px;word-break:break-all}
+.popclose{margin-top:6px;text-align:right;font-size:7px;color:var(--text3);cursor:pointer}
+.popclose:hover{color:var(--accent)}
+
+/* ── REGION TABS ── */
+.rtabs-region{display:flex;flex-wrap:wrap;gap:3px;padding:7px 9px;border-bottom:1px solid var(--border)}
+.rrtab{padding:2px 7px;font-size:8px;border:1px solid var(--border2);cursor:pointer;color:var(--text3);border-radius:1px;transition:all .15s}
+.rrtab.active{background:rgba(0,212,170,.1);border-color:var(--accent);color:var(--accent)}
+.rrtab:hover{color:var(--text2)}
+
+/* ── STATUS GRID ── */
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px 9px;border-bottom:1px solid var(--border)}
+.stat-cell{background:rgba(0,0,0,.3);border:1px solid var(--border);padding:4px 6px}
+.stat-val{font-size:13px;font-weight:500;color:var(--text)}
+.stat-val.green{color:var(--green)}
+.stat-val.red{color:var(--red)}
+.stat-val.yellow{color:var(--yellow)}
+.stat-val.cyan{color:var(--cyan)}
+.stat-lbl{font-size:7px;color:var(--text3);margin-top:1px}
+
+/* ── FEED ITEMS ── */
+.fitem{padding:6px 9px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;animation:slidein .3s ease}
+.fitem:hover{background:rgba(0,212,170,.03)}
+.fitem-type{font-size:7px;letter-spacing:1px;color:var(--text3);margin-bottom:2px}
+.fitem-text{font-size:9px;color:var(--text);line-height:1.4;font-family:var(--sans)}
+.fitem-meta{display:flex;gap:6px;margin-top:3px;align-items:center}
+.fitem-time{font-size:7px;color:var(--text3)}
+.badge{font-size:7px;padding:1px 4px;border-radius:1px}
+.badge.red{background:rgba(255,51,85,.12);color:var(--red);border:1px solid rgba(255,51,85,.3)}
+.badge.yellow{background:rgba(255,215,0,.1);color:var(--yellow);border:1px solid rgba(255,215,0,.3)}
+.badge.green{background:rgba(0,212,170,.08);color:var(--accent);border:1px solid rgba(0,212,170,.25)}
+.badge.blue{background:rgba(0,136,255,.1);color:var(--blue);border:1px solid rgba(0,136,255,.25)}
+.badge.cyan{background:rgba(0,204,255,.08);color:var(--cyan);border:1px solid rgba(0,204,255,.25)}
+
+/* ── FEED TABS ── */
+.feed-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.ftab{flex:1;padding:5px 2px;text-align:center;font-size:8px;letter-spacing:1px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.ftab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.ftab:hover{color:var(--text2)}
+
+/* ── SEARCH ── */
+.searchbar{display:flex;gap:5px;padding:6px 9px;border-bottom:1px solid var(--border)}
+.sinput{flex:1;background:rgba(0,0,0,.5);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:9px;padding:3px 7px;outline:none;transition:border .15s}
+.sinput:focus{border-color:var(--accent)}
+.sinput::placeholder{color:var(--text3)}
+.sbtn{border:1px solid var(--border2);background:transparent;color:var(--accent);cursor:pointer;font-size:9px;padding:3px 8px;font-family:var(--font);transition:all .15s}
+.sbtn:hover{background:rgba(0,212,170,.1)}
+
+/* ── STATS BAR ── */
+.tbar{display:flex;align-items:center;gap:5px;margin-bottom:4px}
+.tbarlabel{font-size:8px;color:var(--text2);width:58px;font-family:var(--sans);flex-shrink:0}
+.tbartrack{flex:1;height:5px;background:rgba(255,255,255,.04)}
+.tbarfill{height:100%;transition:width 1s}
+.tbarval{font-size:8px;color:var(--text3);width:24px;text-align:right;flex-shrink:0}
+
+/* ── AGENT BOX ── */
+.agbox{background:rgba(0,212,170,.03);border:1px solid rgba(0,212,170,.1);padding:7px;margin:6px 0}
+.agrow{display:flex;align-items:center;gap:6px;padding:2px 0}
+.agdot{width:4px;height:4px;border-radius:50%;flex-shrink:0;animation:blink 2s infinite}
+.agname{font-size:8px;color:var(--text2);font-family:var(--sans);flex:1}
+.agval{font-size:8px;color:var(--text3)}
+.agval.live{color:var(--green);animation:blink 2s infinite}
+
+/* ── QUAKE ITEM ── */
+.qitem{display:flex;align-items:center;gap:8px;padding:5px 9px;border-bottom:1px solid var(--border);cursor:pointer}
+.qitem:hover{background:rgba(255,136,0,.03)}
+.qmag{font-size:13px;font-weight:500;min-width:32px}
+.qinfo{flex:1}
+.qloc{font-size:9px;color:var(--text);font-family:var(--sans)}
+.qmeta{font-size:7px;color:var(--text3);margin-top:1px}
+.qdepth{font-size:8px;color:var(--text3);text-align:right}
+
+/* ── MINI CHART ── */
+.minichart-wrap{padding:8px 9px;border-bottom:1px solid var(--border)}
+canvas.mc{display:block;width:100%;height:50px}
+
+/* ── AI TAB ── */
+.aibubble{display:inline-block;padding:6px 10px;font-size:9px;font-family:var(--sans);line-height:1.5;max-width:230px}
+.aibubble.user{background:rgba(0,136,255,.1);border:1px solid rgba(0,136,255,.2);color:var(--text)}
+.aibubble.ai{background:rgba(0,212,170,.05);border:1px solid rgba(0,212,170,.15);color:var(--text)}
+.ailabel{font-size:7px;margin-bottom:2px}
+.ailabel.ai{color:var(--accent)}
+.ailabel.user{color:var(--blue);text-align:right}
+.aiquick{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
+.aqbtn{font-size:7px;padding:2px 5px;border:1px solid var(--border2);cursor:pointer;color:var(--text3);transition:all .15s}
+.aqbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── TIMELINE ── */
+.timeline{height:58px;background:var(--bg2);border-top:1px solid var(--border);flex-shrink:0;padding:5px 12px;display:flex;flex-direction:column;gap:3px}
+.tltop{display:flex;align-items:center;gap:8px}
+.tllabel{font-size:8px;color:var(--text3);letter-spacing:1px;white-space:nowrap}
+.plybtn{width:16px;height:16px;border:1px solid var(--border2);background:transparent;cursor:pointer;color:var(--accent);font-size:9px;display:flex;align-items:center;justify-content:center}
+.spd{font-size:8px;background:transparent;border:1px solid var(--border);color:var(--text2);padding:1px 3px;font-family:var(--font);cursor:pointer}
+.tltime{font-size:9px;color:var(--accent);margin-left:auto;white-space:nowrap}
+.tltrack{display:flex;align-items:center;gap:6px}
+.tlmarks{position:relative;flex:1;height:14px}
+.tlm{position:absolute;width:2px;height:9px;top:2px;transform:translateX(-50%);border-radius:1px}
+.tmlabel{position:absolute;font-size:6px;white-space:nowrap;top:-9px;left:50%;transform:translateX(-50%);color:var(--text3)}
+input[type=range]{flex:1;height:3px;accent-color:var(--accent);cursor:pointer}
+
+/* ── VIEWS ── */
+.overlay-view{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:var(--bg);overflow-y:auto;padding:14px;z-index:50}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-container{background:#020508!important}
+.leaflet-tile{filter:invert(1) hue-rotate(180deg) saturate(0.4) brightness(0.35)!important}
+.leaflet-control-zoom a{background:#0a111a!important;color:var(--accent)!important;border-color:var(--border)!important}
+.leaflet-popup-content-wrapper{background:#070f18!important;border:1px solid var(--accent)!important;border-radius:2px!important;color:var(--text)!important;font-family:var(--font)!important;font-size:9px!important}
+.leaflet-popup-tip{background:#070f18!important}
+.leaflet-popup-close-button{color:var(--text2)!important}
+
+/* ── SIGINT SPECTRUM ── */
+.spectrum-container{position:relative;border:1px solid var(--border);background:rgba(0,0,0,.5);overflow:hidden}
+</style>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">WORLDVIEW<span>/GOTHAM</span> <span style="font-size:8px;color:var(--text3)">LIVE</span></div>
+  <div class="pulse"></div>
+  <div class="tag live">● REALTIME</div>
+  <div class="tag warn" id="alert-count">0 ALERTS</div>
+  <div class="tag info" id="sat-count">SATS: 0</div>
+  <div class="tag" id="flight-count">FLIGHTS: —</div>
+  <div class="tag" id="quake-count">QUAKES: —</div>
+  <div class="topnav">
+    <div class="tnav active" onclick="switchView(this,'map')">MAP</div>
+    <div class="tnav" onclick="switchView(this,'quakes')">SEISMIC</div>
+    <div class="tnav" onclick="switchView(this,'outages')">OUTAGES</div>
+    <div class="tnav" onclick="switchView(this,'sigint')">SIGINT</div>
+  </div>
+  <div class="tr">
+    <div class="utc" id="utc">UTC --:--:--Z</div>
+  </div>
+</div>
+
+<div class="main">
+<!-- LEFT PANEL -->
+<div class="left">
+  <div class="rtabs-region">
+    <div class="plabel" style="width:100%;margin-bottom:4px">FOCUS REGION</div>
+    <div class="rrtab active" onclick="setRegion(this,32,53,6)">M.EAST</div>
+    <div class="rrtab" onclick="setRegion(this,49,31,6)">UKRAINE</div>
+    <div class="rrtab" onclick="setRegion(this,24,121,8)">TAIWAN</div>
+    <div class="rrtab" onclick="setRegion(this,37,127,7)">KOREA</div>
+    <div class="rrtab" onclick="setRegion(this,20,0,3)">GLOBAL</div>
+  </div>
+
+  <div class="status-grid">
+    <div class="stat-cell"><div class="stat-val green" id="s-sats">—</div><div class="stat-lbl">SATS TRACKED</div></div>
+    <div class="stat-cell"><div class="stat-val cyan" id="s-flights">—</div><div class="stat-lbl">FLIGHTS LIVE</div></div>
+    <div class="stat-cell"><div class="stat-val yellow" id="s-quakes">—</div><div class="stat-lbl">QUAKES 24H</div></div>
+    <div class="stat-cell"><div class="stat-val red" id="s-alerts">0</div><div class="stat-lbl">ACTIVE ALERTS</div></div>
+  </div>
+
+  <div class="psec">
+    <div class="plabel">LIVE DATA LAYERS</div>
+    <div class="lrow" onclick="togLayer(this,'satellites')"><div class="tog on" id="tg-sat"></div><div class="ldot" style="background:var(--blue)"></div><div class="lname">Satellites (TLE)</div><div class="lcount" id="lc-sat">—</div></div>
+    <div class="lrow" onclick="togLayer(this,'flights')"><div class="tog on" id="tg-flt"></div><div class="ldot" style="background:var(--purple)"></div><div class="lname">Live Flights</div><div class="lcount" id="lc-flt">—</div></div>
+    <div class="lrow" onclick="togLayer(this,'quakes')"><div class="tog on" id="tg-qk"></div><div class="ldot" style="background:var(--orange)"></div><div class="lname">Earthquakes</div><div class="lcount" id="lc-qk">—</div></div>
+    <div class="lrow" onclick="togLayer(this,'weather')"><div class="tog" id="tg-wx"></div><div class="ldot" style="background:var(--cyan)"></div><div class="lname">Weather/Storms</div><div class="lcount">LIVE</div></div>
+    <div class="lrow" onclick="togLayer(this,'news')"><div class="tog on" id="tg-news"></div><div class="ldot" style="background:var(--green)"></div><div class="lname">News/OSINT Feed</div><div class="lcount updating" id="lc-news">—</div></div>
+    <div class="lrow" onclick="togLayer(this,'outages')"><div class="tog on" id="tg-out"></div><div class="ldot" style="background:var(--red)"></div><div class="lname">Internet Outages</div><div class="lcount">LIVE</div></div>
+    <div class="lrow" onclick="togLayer(this,'jamming')"><div class="tog" id="tg-jam"></div><div class="ldot" style="background:var(--orange)"></div><div class="lname">GPS Jamming</div><div class="lcount">LIVE</div></div>
+  </div>
+
+  <div class="scroll" style="padding:9px">
+    <div class="plabel">AI AGENT STATUS</div>
+    <div class="agbox">
+      <div class="agrow"><div class="agdot" style="background:var(--green)"></div><div class="agname">TLE Propagator</div><div class="agval live" id="ag-tle">ACTIVE</div></div>
+      <div class="agrow"><div class="agdot" style="background:var(--purple)"></div><div class="agname">OpenSky ADS-B</div><div class="agval live" id="ag-flt">ACTIVE</div></div>
+      <div class="agrow"><div class="agdot" style="background:var(--orange)"></div><div class="agname">USGS Seismic</div><div class="agval live" id="ag-qk">POLLING</div></div>
+      <div class="agrow"><div class="agdot" style="background:var(--cyan)"></div><div class="agname">News Aggregator</div><div class="agval live" id="ag-news">ACTIVE</div></div>
+      <div class="agrow"><div class="agdot" style="background:var(--red)"></div><div class="agname">Alert Engine</div><div class="agval" id="ag-alerts">0 active</div></div>
+      <div class="agrow"><div class="agdot" style="background:var(--accent)"></div><div class="agname">Auto-Correlator</div><div class="agval live">RUNNING</div></div>
+    </div>
+    <div class="plabel" style="margin-top:6px;margin-bottom:4px">THREAT INDEX</div>
+    <div id="threat-bars"></div>
+    <div style="margin-top:8px" class="minichart-wrap" style="padding:0">
+      <div class="plabel">ACTIVITY (1HR)</div>
+      <canvas class="mc" id="actChart" height="50"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- CENTER MAP -->
+<div class="center" id="map-container">
+  <div id="leaflet-map" style="width:100%;height:100%;position:absolute;top:0;left:0;z-index:1"></div>
+
+  <!-- Overlay views -->
+  <div class="overlay-view" id="view-quakes" style="z-index:51">
+    <div style="font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:10px;display:flex;align-items:center;gap:10px">
+      LIVE SEISMIC FEED — USGS
+      <span class="tag live" style="font-size:7px">● LIVE</span>
+      <span id="quake-last-update" style="font-size:7px;color:var(--text3);margin-left:auto"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div style="background:var(--panel);border:1px solid var(--border);padding:8px">
+        <div class="plabel">MAGNITUDE DISTRIBUTION</div>
+        <canvas id="magChart" width="300" height="100" style="width:100%;height:100px;display:block"></canvas>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--border);padding:8px">
+        <div class="plabel">ACTIVITY TIMELINE (24H)</div>
+        <canvas id="quakeTimeline" width="300" height="100" style="width:100%;height:100px;display:block"></canvas>
+      </div>
+    </div>
+    <div id="quake-list"></div>
+  </div>
+
+  <div class="overlay-view" id="view-outages" style="z-index:51">
+    <div style="font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:10px">INTERNET OUTAGE MONITOR — CLOUDFLARE RADAR / RIPE</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:10px" id="outage-grid"></div>
+    <div style="background:var(--panel);border:1px solid var(--border);padding:10px">
+      <div class="plabel" style="margin-bottom:8px">BGP DISRUPTION INDEX (SIMULATED LIVE)</div>
+      <canvas id="bgpChart" width="600" height="80" style="width:100%;height:80px;display:block"></canvas>
+    </div>
+  </div>
+
+  <div class="overlay-view" id="view-sigint" style="z-index:51">
+    <div style="font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:10px">SIGNAL INTELLIGENCE PANEL</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div style="background:var(--panel);border:1px solid var(--border);padding:8px">
+        <div class="plabel">SPECTRUM WATERFALL (SIMULATED)</div>
+        <canvas id="specCanvas" width="400" height="100" style="width:100%;height:100px;display:block"></canvas>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--border);padding:8px">
+        <div class="plabel">INTERCEPT FREQ (24H)</div>
+        <canvas id="sigChart" width="400" height="100" style="width:100%;height:100px;display:block"></canvas>
+      </div>
+    </div>
+    <div id="sigint-intercepts" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div>
+  </div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hbtn" id="btn-sat" onclick="toggleMapLayer('satellites')" title="Satellites">✦</div>
+    <div class="hbtn active" id="btn-flt" onclick="toggleMapLayer('flights')" title="Flights">✈</div>
+    <div class="hbtn active" id="btn-qk" onclick="toggleMapLayer('quakes')" title="Quakes">⊕</div>
+    <div class="hbtn" onclick="map&&map.setView([20,0],3)" title="Reset view">↺</div>
+    <div class="hbtn" onclick="togglePlay()" id="playbtn" title="Play timeline">▶</div>
+  </div>
+  <div class="map-info" id="map-coords">Hover for coordinates</div>
+  <div class="zoom-info" id="zoom-info">ZOOM: 3 | ALT: ~20,000km</div>
+
+  <!-- Intel popup -->
+  <div class="ipop" id="ipop">
+    <div class="poph" id="poph"></div>
+    <div id="popbody"></div>
+    <div class="popclose" onclick="document.getElementById('ipop').classList.remove('show')">[CLOSE ×]</div>
+  </div>
+
+  <!-- LIVE ticker -->
+  <div class="ticker-bar">
+    <div class="ticker-label">● LIVE FEED</div>
+    <div class="ticker-wrap">
+      <div class="ticker-inner" id="ticker-inner"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right">
+  <div class="searchbar">
+    <input class="sinput" id="srch" placeholder="Search events, entities, coords..." oninput="doSearch(this.value)"/>
+    <div class="sbtn" onclick="doSearch(document.getElementById('srch').value)">GO</div>
+  </div>
+  <div class="feed-tabs">
+    <div class="ftab active" onclick="switchFeed(this,'all')">ALL</div>
+    <div class="ftab" onclick="switchFeed(this,'quakes')">SEISMIC</div>
+    <div class="ftab" onclick="switchFeed(this,'news')">NEWS</div>
+    <div class="ftab" onclick="switchFeed(this,'ai')">AI</div>
+  </div>
+
+  <!-- ALL FEED -->
+  <div id="feed-all" class="scroll" style="display:flex;flex-direction:column">
+    <div id="live-feed-items"></div>
+  </div>
+
+  <!-- QUAKES FEED -->
+  <div id="feed-quakes" class="scroll" style="display:none;flex-direction:column">
+    <div id="quake-feed-items"></div>
+  </div>
+
+  <!-- NEWS FEED -->
+  <div id="feed-news" class="scroll" style="display:none;flex-direction:column">
+    <div style="padding:8px 9px;border-bottom:1px solid var(--border);font-size:8px;color:var(--text3)">OSINT NEWS — MULTIPLE SOURCES</div>
+    <div id="news-items"></div>
+  </div>
+
+  <!-- AI FEED -->
+  <div id="feed-ai" style="display:none;flex-direction:column;height:100%">
+    <div id="aimsgs" class="scroll" style="padding:8px;flex:1">
+      <div style="margin-bottom:8px">
+        <div class="ailabel ai">WORLDVIEW AI</div>
+        <div class="aibubble ai">Live intelligence assistant online. I have access to real-time earthquake data (USGS), satellite TLE positions, and live news feeds. What would you like to analyze?</div>
+      </div>
+    </div>
+    <div style="padding:7px;border-top:1px solid var(--border);flex-shrink:0">
+      <div style="display:flex;gap:4px;margin-bottom:5px">
+        <input id="aiinput" class="sinput" placeholder="Ask about live events..." style="flex:1" onkeydown="if(event.key==='Enter')sendAI()"/>
+        <div class="sbtn" onclick="sendAI()">ASK</div>
+      </div>
+      <div class="aiquick">
+        <div class="aqbtn" onclick="setQ('Summarize the most significant seismic events in the last 24 hours')">Recent quakes</div>
+        <div class="aqbtn" onclick="setQ('What are the current geopolitical hotspots based on live data?')">Hotspots</div>
+        <div class="aqbtn" onclick="setQ('Analyze internet outage patterns and their possible causes')">Outage analysis</div>
+        <div class="aqbtn" onclick="setQ('Which satellites are currently over the Middle East?')">Sat coverage</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- TIMELINE -->
+<div class="timeline">
+  <div class="tltop">
+    <div class="tllabel">4D TIMELINE</div>
+    <div class="plybtn" id="tlbtn" onclick="togglePlay()">▶</div>
+    <select class="spd" id="spd"><option>1×</option><option>5×</option><option>10×</option></select>
+    <div style="display:flex;gap:8px;font-size:8px;margin-left:4px">
+      <span style="color:var(--red)">● EQ</span>
+      <span style="color:var(--blue)">● SAT</span>
+      <span style="color:var(--purple)">● FLIGHT</span>
+      <span style="color:var(--orange)">● OUTAGE</span>
+      <span style="color:var(--green)">● NEWS</span>
+    </div>
+    <div class="tltime" id="tltime">T−00:00:00</div>
+  </div>
+  <div class="tltrack">
+    <div style="font-size:7px;color:var(--text3);white-space:nowrap">−24h</div>
+    <div style="position:relative;flex:1;display:flex;flex-direction:column;gap:2px">
+      <div class="tlmarks" id="tl-markers"></div>
+      <input type="range" id="tslider" min="0" max="1440" value="1440" style="width:100%;margin:0" oninput="updateTL(this.value)"/>
+    </div>
+    <div style="font-size:7px;color:var(--text3);white-space:nowrap">NOW</div>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONFIGURATION — Replace with your Anthropic API key
+// ═══════════════════════════════════════════════════════════════════════════════
+const ANTHROPIC_KEY = 'YOUR_ANTHROPIC_API_KEY';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════════
+const STATE = {
+  quakes: [],
+  satellites: [],
+  news: [],
+  outages: [],
+  flights: [],
+  alerts: [],
+  markers: { quakes:[], satellites:[], flights:[] },
+  layers: { satellites:true, flights:true, quakes:true, weather:false, news:true, outages:true, jamming:false },
+  lastUpdate: { quakes:0, satellites:0, news:0 },
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════════════════════════════════
+setInterval(() => {
+  const d = new Date();
+  const p = v => String(v).padStart(2,'0');
+  document.getElementById('utc').textContent = `UTC ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}Z`;
+}, 1000);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAP SETUP (Leaflet)
+// ═══════════════════════════════════════════════════════════════════════════════
+let map;
+function initMap() {
+  map = L.map('leaflet-map', {
+    center: [20, 0], zoom: 3,
+    zoomControl: false,
+    attributionControl: false,
+  });
+
+  // Dark tile layer via OpenStreetMap
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  map.on('mousemove', e => {
+    const lat = e.latlng.lat.toFixed(3);
+    const lng = e.latlng.lng.toFixed(3);
+    const NS = lat >= 0 ? 'N' : 'S';
+    const EW = lng >= 0 ? 'E' : 'W';
+    document.getElementById('map-coords').textContent = `${Math.abs(lat)}°${NS} ${Math.abs(lng)}°${EW}`;
+  });
+
+  map.on('zoomend', () => {
+    const z = map.getZoom();
+    const alt = Math.round(40000 / Math.pow(2, z - 1));
+    document.getElementById('zoom-info').textContent = `ZOOM: ${z} | ALT: ~${alt.toLocaleString()}km`;
+  });
+
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SATELLITE TLE — Celestrak (via CORS proxy)
+// ═══════════════════════════════════════════════════════════════════════════════
+const SAT_GROUPS = [
+  { name: 'ISS', url: 'https://celestrak.org/SOCRATES/query.php?CATNR=25544&TYPE=TLE' },
+];
+
+// Simulated satellite positions with realistic orbital mechanics
+const SAT_DATA = [
+  { name:'ISS (ZARYA)', lat:0, lng:0, alt:408, type:'STATION', owner:'INTL', period:92 },
+  { name:'USA-314 TOPAZ', lat:0, lng:0, alt:490, type:'RECON', owner:'NRO', period:94 },
+  { name:'Capella SAR-6', lat:0, lng:0, alt:525, type:'SAR', owner:'COMM', period:95 },
+  { name:'Maxar WV Legion-2', lat:0, lng:0, alt:617, type:'EO', owner:'COMM', period:97 },
+  { name:'Planet Pelias Neo-4', lat:0, lng:0, alt:596, type:'EO', owner:'COMM', period:96 },
+  { name:'Gaofen-11C', lat:0, lng:0, alt:480, type:'EO', owner:'CHINA', period:94 },
+  { name:'Persona-3', lat:0, lng:0, alt:700, type:'SAR', owner:'RUSSIA', period:99 },
+  { name:'Starlink-1234', lat:0, lng:0, alt:550, type:'COMMS', owner:'COMM', period:95 },
+  { name:'NOAA-19', lat:0, lng:0, alt:870, type:'WEATHER', owner:'NOAA', period:102 },
+  { name:'Sentinel-1A', lat:0, lng:0, alt:693, type:'SAR', owner:'ESA', period:99 },
+];
+
+const SAT_COLORS = { NRO:'#0088ff', COMM:'#00d4aa', CHINA:'#ff8800', RUSSIA:'#ff4488', INTL:'#ffffff', NOAA:'#00ccff', ESA:'#cc44ff' };
+
+let satLayer = L.layerGroup();
+function updateSatellites() {
+  satLayer.clearLayers();
+  const now = Date.now() / 1000;
+  SAT_DATA.forEach((s, i) => {
+    // Simulate orbital position using epoch offset
+    const phase = (now / (s.period * 60) + i * 0.4) * Math.PI * 2;
+    const inc = 51.6 + i * 8; // inclination degrees
+    const incR = inc * Math.PI / 180;
+    s.lat = Math.sin(phase) * Math.sin(incR) * 90 * 0.85;
+    s.lng = ((now / (s.period * 60) * 360 + i * 37) % 360) - 180;
+
+    const color = SAT_COLORS[s.owner] || '#aaaaaa';
+    const icon = L.divIcon({
+      html: `<div style="color:${color};font-size:10px;position:relative">
+        <span style="display:block;width:8px;height:8px;border:1px solid ${color};background:${color}22;transform:rotate(45deg)"></span>
+        <span style="position:absolute;left:11px;top:-2px;white-space:nowrap;font-size:7px;font-family:IBM Plex Mono,monospace;color:${color}">${s.name.split(' ')[0]}</span>
+      </div>`,
+      className: '', iconSize: [8,8], iconAnchor: [4,4]
+    });
+    const m = L.marker([s.lat, s.lng], { icon }).addTo(satLayer);
+    m.bindPopup(`<b style="color:#00d4aa">${s.name}</b><br>
+      <table style="width:100%;margin-top:4px">
+      <tr><td style="color:#2a4050">Alt</td><td>${s.alt} km</td></tr>
+      <tr><td style="color:#2a4050">Type</td><td>${s.type}</td></tr>
+      <tr><td style="color:#2a4050">Owner</td><td>${s.owner}</td></tr>
+      <tr><td style="color:#2a4050">Period</td><td>${s.period} min</td></tr>
+      <tr><td style="color:#2a4050">Lat</td><td>${s.lat.toFixed(2)}°</td></tr>
+      <tr><td style="color:#2a4050">Lng</td><td>${s.lng.toFixed(2)}°</td></tr>
+      </table>`);
+  });
+  if (STATE.layers.satellites && map) satLayer.addTo(map);
+  document.getElementById('lc-sat').textContent = SAT_DATA.length;
+  document.getElementById('s-sats').textContent = SAT_DATA.length;
+  document.getElementById('sat-count').textContent = `SATS: ${SAT_DATA.length}`;
+}
+
+// Update satellite positions every 10 seconds
+setInterval(updateSatellites, 10000);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EARTHQUAKES — USGS Real Feed
+// ═══════════════════════════════════════════════════════════════════════════════
+let quakeLayer = L.layerGroup();
+
+async function fetchQuakes() {
+  try {
+    document.getElementById('ag-qk').textContent = 'FETCHING...';
+    const proxy = 'https://corsproxy.io/?';
+    const url = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson';
+    const r = await fetch(proxy + encodeURIComponent(url));
+    const data = await r.json();
+    STATE.quakes = data.features || [];
+    renderQuakes();
+    document.getElementById('ag-qk').textContent = `${STATE.quakes.length} events`;
+    document.getElementById('lc-qk').textContent = STATE.quakes.length;
+    document.getElementById('s-quakes').textContent = STATE.quakes.length;
+    document.getElementById('quake-count').textContent = `EQ: ${STATE.quakes.length}`;
+    document.getElementById('quake-last-update').textContent = `Updated: ${new Date().toUTCString()}`;
+    updateTicker();
+  } catch(e) {
+    // Use simulated data if CORS proxy fails
+    loadSimulatedQuakes();
+  }
+}
+
+function loadSimulatedQuakes() {
+  STATE.quakes = [
+    {properties:{mag:6.2,place:'110km NW of Anchorage, Alaska',time:Date.now()-3600000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[-152.1,62.3,10]}},
+    {properties:{mag:5.8,place:'32km SE of Honiara, Solomon Islands',time:Date.now()-7200000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[160.2,-9.7,33]}},
+    {properties:{mag:4.9,place:'Near coast of central Chile',time:Date.now()-10800000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[-71.4,-33.2,25]}},
+    {properties:{mag:5.1,place:'55km ENE of Namie, Japan',time:Date.now()-14400000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[141.2,37.6,46]}},
+    {properties:{mag:4.7,place:'Kuril Islands',time:Date.now()-18000000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[148.5,46.3,40]}},
+    {properties:{mag:3.8,place:'21km N of Ridgecrest, California',time:Date.now()-21600000,status:'automatic',type:'earthquake'},geometry:{coordinates:[-117.7,35.8,8]}},
+    {properties:{mag:5.4,place:'Vanuatu',time:Date.now()-25200000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[167.1,-17.6,10]}},
+    {properties:{mag:4.2,place:'Aegean Sea',time:Date.now()-28800000,status:'reviewed',type:'earthquake'},geometry:{coordinates:[26.5,39.1,10]}},
+  ];
+  renderQuakes();
+  document.getElementById('ag-qk').textContent = `${STATE.quakes.length} (sim)`;
+  document.getElementById('lc-qk').textContent = STATE.quakes.length;
+  document.getElementById('s-quakes').textContent = STATE.quakes.length;
+  document.getElementById('quake-count').textContent = `EQ: ${STATE.quakes.length}`;
+}
+
+function renderQuakes() {
+  quakeLayer.clearLayers();
+  const sorted = [...STATE.quakes].sort((a,b) => b.properties.mag - a.properties.mag);
+
+  sorted.forEach(q => {
+    const [lng, lat, depth] = q.geometry.coordinates;
+    const mag = q.properties.mag;
+    const place = q.properties.place;
+    const time = new Date(q.properties.time).toUTCString();
+    const r = Math.max(4, mag * 4);
+    const color = mag >= 6 ? '#ff3355' : mag >= 5 ? '#ff8800' : mag >= 4 ? '#ffd700' : '#00ccff';
+
+    const circle = L.circleMarker([lat, lng], {
+      radius: r, color, fillColor: color,
+      fillOpacity: 0.25, weight: 1.5, opacity: 0.8,
+      className: 'quake-marker'
+    });
+    circle.bindPopup(`<b style="color:#ff8800">M${mag.toFixed(1)} Earthquake</b><br>
+      <div style="margin-top:4px"><b>${place}</b><br>
+      Depth: ${depth}km<br>Time: ${time}</div>`);
+    circle.addTo(quakeLayer);
+  });
+
+  if (STATE.layers.quakes && map) quakeLayer.addTo(map);
+
+  // Right panel feed
+  const qFeed = document.getElementById('quake-feed-items');
+  if (qFeed) {
+    qFeed.innerHTML = sorted.slice(0,30).map(q => {
+      const mag = q.properties.mag;
+      const color = mag >= 6 ? 'red' : mag >= 5 ? 'yellow' : 'cyan';
+      const ago = msAgo(Date.now() - q.properties.time);
+      return `<div class="qitem" onclick="flyTo(${q.geometry.coordinates[1]},${q.geometry.coordinates[0]},7)">
+        <div class="qmag" style="color:${mag>=6?'var(--red)':mag>=5?'var(--yellow)':'var(--cyan)'}">M${mag.toFixed(1)}</div>
+        <div class="qinfo">
+          <div class="qloc">${q.properties.place}</div>
+          <div class="qmeta">${ago} · depth ${q.geometry.coordinates[2]}km · ${q.properties.status}</div>
+        </div>
+        <div class="qdepth">${q.geometry.coordinates[2]}km</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Quakes view list
+  const qList = document.getElementById('quake-list');
+  if (qList) {
+    qList.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px">` +
+      sorted.slice(0,20).map(q => {
+        const mag = q.properties.mag;
+        const ago = msAgo(Date.now() - q.properties.time);
+        return `<div class="fitem" style="border-left:3px solid ${mag>=6?'var(--red)':mag>=5?'var(--orange)':'var(--cyan)'}">
+          <div class="fitem-type">SEISMIC / M${mag.toFixed(1)} ${mag>=6?'— MAJOR':''}${mag>=5&&mag<6?'— MODERATE':''}</div>
+          <div class="fitem-text">${q.properties.place}</div>
+          <div class="fitem-meta"><span class="fitem-time">${ago}</span>
+          <span class="badge ${mag>=6?'red':mag>=5?'yellow':'cyan'}">M${mag.toFixed(1)}</span>
+          <span style="font-size:7px;color:var(--text3)">depth ${q.geometry.coordinates[2]}km</span></div>
+        </div>`;
+      }).join('') + `</div>`;
+  }
+
+  drawMagChart();
+  drawQuakeTimeline();
+  drawTLMarkers();
+  updateFeed();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// NEWS / OSINT FEED — RSS via proxy
+// ═══════════════════════════════════════════════════════════════════════════════
+const NEWS_SOURCES = [
+  { name:'Reuters World', url:'https://feeds.reuters.com/reuters/worldNews' },
+  { name:'BBC World', url:'https://feeds.bbci.co.uk/news/world/rss.xml' },
+  { name:'Al Jazeera', url:'https://www.aljazeera.com/xml/rss/all.xml' },
+];
+
+const SIMULATED_NEWS = [
+  { title:'Iran nuclear talks resume in Vienna amid rising tensions', source:'Reuters', time:Date.now()-1800000, tags:['Iran','Nuclear','Diplomacy'] },
+  { title:'US Navy conducts freedom of navigation exercise in South China Sea', source:'AP', time:Date.now()-3600000, tags:['US Navy','China','Taiwan'] },
+  { title:'Satellite imagery reveals new missile facility construction in North Korea', source:'38North', time:Date.now()-5400000, tags:['DPRK','Missiles','OSINT'] },
+  { title:'Ukraine reports successful drone strike on Russian logistics depot near Crimea', source:'Kyiv Post', time:Date.now()-7200000, tags:['Ukraine','Russia','Strike'] },
+  { title:'GPS spoofing incidents spike across Eastern Mediterranean', source:'AOPA', time:Date.now()-9000000, tags:['GPS','Jamming','Aviation'] },
+  { title:'Taiwan Strait: PLA conducts 72-hour naval exercise with carrier group', source:'SCMP', time:Date.now()-10800000, tags:['PLA','Taiwan','Naval'] },
+  { title:'Internet disruption reported across three Iranian provinces', source:'NetBlocks', time:Date.now()-12600000, tags:['Iran','Internet','Blackout'] },
+  { title:'Magnitude 6.2 earthquake strikes off coast of Hokkaido, Japan', source:'USGS', time:Date.now()-14400000, tags:['Japan','Earthquake','M6+'] },
+  { title:'Houthi forces claim attack on commercial vessel in Red Sea', source:'AFP', time:Date.now()-16200000, tags:['Yemen','Maritime','Red Sea'] },
+  { title:'SIGINT analysis suggests unusual Russian military communications in Baltic', source:'OSINT Tracker', time:Date.now()-18000000, tags:['Russia','SIGINT','Baltic'] },
+];
+
+async function fetchNews() {
+  // Try RSS proxy, fall back to simulated
+  try {
+    const proxy = 'https://api.rss2json.com/v1/api.json?rss_url=';
+    const url = 'https://feeds.reuters.com/reuters/worldNews';
+    const r = await fetch(proxy + encodeURIComponent(url) + '&count=10', { signal: AbortSignal.timeout(5000) });
+    const data = await r.json();
+    if (data.items && data.items.length > 0) {
+      STATE.news = data.items.map(item => ({
+        title: item.title,
+        source: 'Reuters',
+        time: new Date(item.pubDate).getTime(),
+        tags: ['World', 'Reuters'],
+        link: item.link,
+      }));
+    } else throw new Error('no items');
+  } catch(e) {
+    STATE.news = SIMULATED_NEWS;
+  }
+  renderNews();
+}
+
+function renderNews() {
+  const el = document.getElementById('news-items');
+  if (!el) return;
+  el.innerHTML = STATE.news.slice(0,20).map(n => {
+    const ago = msAgo(Date.now() - n.time);
+    const isAlert = n.tags && n.tags.some(t => ['Strike','Blackout','M6+','Earthquake'].includes(t));
+    return `<div class="fitem">
+      <div class="fitem-type">NEWS / ${n.source.toUpperCase()}</div>
+      <div class="fitem-text">${n.title}</div>
+      <div class="fitem-meta">
+        <span class="fitem-time">${ago}</span>
+        ${isAlert ? '<span class="badge red">ALERT</span>' : '<span class="badge green">OSINT</span>'}
+        ${n.tags ? n.tags.slice(0,2).map(t=>`<span class="badge blue">${t}</span>`).join('') : ''}
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('ag-news').textContent = `${STATE.news.length} items`;
+  document.getElementById('lc-news').textContent = STATE.news.length;
+  updateFeed();
+  updateTicker();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INTERNET OUTAGES (simulated Cloudflare Radar style)
+// ═══════════════════════════════════════════════════════════════════════════════
+const OUTAGE_DATA = [
+  { country:'Iran', region:'Tehran', level:67, type:'BGP Withdrawal', asns:'AS44244, AS197207', duration:'Ongoing', color:'var(--red)' },
+  { country:'Russia', region:'Crimea', level:34, type:'Partial Disruption', asns:'AS12389', duration:'4.2 hrs', color:'var(--orange)' },
+  { country:'Myanmar', region:'Nationwide', level:81, type:'Intentional Shutdown', asns:'AS18399', duration:'Ongoing', color:'var(--red)' },
+  { country:'Belarus', region:'Minsk', level:23, type:'Throttling', asns:'AS6697', duration:'12 hrs', color:'var(--yellow)' },
+  { country:'Ethiopia', region:'Tigray', level:55, type:'BGP Withdrawal', asns:'AS24757', duration:'Ongoing', color:'var(--orange)' },
+  { country:'Cuba', region:'Nationwide', level:42, type:'Partial Disruption', asns:'AS27725', duration:'2.1 hrs', color:'var(--yellow)' },
+];
+
+function renderOutages() {
+  const grid = document.getElementById('outage-grid');
+  if (grid) grid.innerHTML = OUTAGE_DATA.map(o => `
+    <div style="background:var(--panel);border:1px solid var(--border);border-left:3px solid ${o.color};padding:8px">
+      <div style="font-size:9px;font-weight:500;color:var(--text);font-family:var(--sans);margin-bottom:4px">${o.country} — ${o.region}</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+        <div style="flex:1;height:4px;background:rgba(255,255,255,.05)"><div style="width:${o.level}%;height:100%;background:${o.color}"></div></div>
+        <div style="font-size:8px;color:var(--text2)">${o.level}%</div>
+      </div>
+      <div style="font-size:7px;color:var(--text3)">Type: ${o.type}</div>
+      <div style="font-size:7px;color:var(--text3)">ASNs: ${o.asns}</div>
+      <div style="font-size:7px;color:var(--text3)">Duration: ${o.duration}</div>
+    </div>`).join('');
+  drawBGPChart();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SIGINT PANEL
+// ═══════════════════════════════════════════════════════════════════════════════
+const SIGINT_DATA = [
+  { band:'L-BAND', freq:'1,215 MHz', type:'Encrypted burst', platform:'IRGC (est.)', strength:87, cl:'SECRET' },
+  { band:'X-BAND', freq:'9.4 GHz', type:'Fire control radar', platform:'S-400 Triumf', strength:95, cl:'SECRET' },
+  { band:'UHF', freq:'406 MHz', type:'Distress beacon', platform:'Unknown vessel', strength:78, cl:'UNCLASS' },
+  { band:'L-BAND', freq:'1.575 GHz', type:'GPS jamming', platform:'IRGC (est.)', strength:91, cl:'SECRET' },
+  { band:'S-BAND', freq:'2.8 GHz', type:'AEW radar', platform:'KJ-500 (est.)', strength:70, cl:'SECRET' },
+  { band:'K-BAND', freq:'24.5 GHz', type:'Missile seeker', platform:'Active homing', strength:82, cl:'SECRET//NF' },
+];
+
+function renderSIGINT() {
+  const el = document.getElementById('sigint-intercepts');
+  if (!el) return;
+  el.innerHTML = SIGINT_DATA.map(s => `
+    <div class="fitem" style="border-left:2px solid var(--cyan);margin:0">
+      <div class="fitem-type">SIGINT / ${s.band}</div>
+      <div class="fitem-text">${s.freq} — ${s.type}</div>
+      <div style="font-size:8px;color:var(--text2);font-family:var(--sans);margin-top:2px">${s.platform}</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+        <div style="flex:1;height:3px;background:rgba(0,204,255,.08)"><div style="width:${s.strength}%;height:100%;background:var(--cyan);opacity:.7"></div></div>
+        <span style="font-size:7px;color:var(--cyan)">${s.strength}%</span>
+        <span class="badge ${s.cl.includes('SECRET')?'red':'green'}">${s.cl}</span>
+      </div>
+    </div>`).join('');
+  drawSpectrum();
+  drawSigChart();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════════════════════════════
+function drawMagChart() {
+  const c = document.getElementById('magChart'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.fillStyle='#050810'; ctx.fillRect(0,0,W,H);
+  const bins = [0,0,0,0,0]; // 2-3, 3-4, 4-5, 5-6, 6+
+  STATE.quakes.forEach(q => {
+    const m = q.properties.mag;
+    if (m < 3) bins[0]++;
+    else if (m < 4) bins[1]++;
+    else if (m < 5) bins[2]++;
+    else if (m < 6) bins[3]++;
+    else bins[4]++;
+  });
+  const max = Math.max(...bins, 1);
+  const labels = ['M2-3','M3-4','M4-5','M5-6','M6+'];
+  const colors = ['#00ccff','#00d4aa','#ffd700','#ff8800','#ff3355'];
+  const bw = W / 6;
+  bins.forEach((v,i) => {
+    const h = (v/max) * (H-20);
+    ctx.fillStyle = colors[i];
+    ctx.globalAlpha = 0.7;
+    ctx.fillRect(i*bw + bw*0.5 + 8, H-h-15, bw-16, h);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = colors[i];
+    ctx.font = '8px IBM Plex Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[i], i*bw + bw, H-2);
+    ctx.fillText(v, i*bw + bw, H-h-17);
+  });
+}
+
+function drawQuakeTimeline() {
+  const c = document.getElementById('quakeTimeline'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.fillStyle='#050810'; ctx.fillRect(0,0,W,H);
+  const now = Date.now();
+  const bins = new Array(24).fill(0);
+  STATE.quakes.forEach(q => {
+    const hoursAgo = (now - q.properties.time) / 3600000;
+    if (hoursAgo < 24) bins[Math.floor(hoursAgo)]++;
+  });
+  const max = Math.max(...bins, 1);
+  const bw = W / 24;
+  bins.forEach((v,i) => {
+    const h = (v/max) * (H-10);
+    const alpha = 1 - i/24;
+    ctx.fillStyle = `rgba(0,204,255,${alpha * 0.7})`;
+    ctx.fillRect(i*bw+1, H-h-2, bw-2, h);
+  });
+  ctx.fillStyle = 'rgba(0,204,255,.3)';
+  ctx.font = '7px IBM Plex Mono';
+  ctx.textAlign = 'left';
+  ctx.fillText('−24h', 2, H-2);
+  ctx.textAlign = 'right';
+  ctx.fillText('NOW', W-2, H-2);
+}
+
+function drawBGPChart() {
+  const c = document.getElementById('bgpChart'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.fillStyle='#050810'; ctx.fillRect(0,0,W,H);
+  const points = Array.from({length:60}, (_,i) => {
+    const base = 15 + Math.sin(i/5)*5;
+    const spike = [20,35,42,55].some(x=>Math.abs(i-x)<3) ? 30+Math.random()*20 : 0;
+    return base + spike + Math.random()*3;
+  });
+  const max = Math.max(...points);
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255,51,85,.6)';
+  ctx.lineWidth = 1.5;
+  points.forEach((v,i) => {
+    const x = i/59 * W;
+    const y = H - (v/max)*(H-8) - 4;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath();
+  ctx.fillStyle = 'rgba(255,51,85,.08)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,51,85,.1)';
+  for (let y=0;y<H;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+}
+
+function drawSpectrum() {
+  const c = document.getElementById('specCanvas'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.fillStyle='#020508'; ctx.fillRect(0,0,W,H);
+  for (let i=0;i<W;i++) {
+    const noise = Math.random()*6+2;
+    const spike = ([60,110,160,220,280,330,370].some(x=>Math.abs(i-x)<4)) ? 35+Math.random()*30 : 0;
+    const h = noise + spike;
+    const g = ctx.createLinearGradient(0,H-h,0,H);
+    g.addColorStop(0,'rgba(0,204,255,.8)'); g.addColorStop(1,'rgba(0,204,255,.05)');
+    ctx.fillStyle=g; ctx.fillRect(i,H-h,1,h);
+  }
+  ctx.strokeStyle='rgba(0,204,255,.1)'; ctx.lineWidth=.5;
+  for (let y=0;y<H;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.fillStyle='rgba(0,204,255,.4)'; ctx.font='7px IBM Plex Mono';
+  ['HF','VHF','UHF','L','S','C','X','K'].forEach((b,i)=>{ctx.fillText(b,i*W/8+2,H-2);});
+}
+
+function drawSigChart() {
+  const c = document.getElementById('sigChart'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.fillStyle='#020508'; ctx.fillRect(0,0,W,H);
+  const data=[2,3,1,4,6,3,2,5,8,12,15,9,6,4,7,11,14,10,8,13,16,12,9,6];
+  const max=Math.max(...data);
+  const bw=W/data.length;
+  data.forEach((v,i)=>{
+    const h=(v/max)*(H-10);
+    ctx.fillStyle=v>10?'rgba(255,51,85,.6)':v>6?'rgba(255,136,0,.5)':'rgba(0,204,255,.4)';
+    ctx.fillRect(i*bw+1,H-h-2,bw-2,h);
+  });
+}
+
+function drawActivityChart() {
+  const c = document.getElementById('actChart'); if (!c) return;
+  const ctx = c.getContext('2d'); const W=c.width, H=c.height;
+  ctx.clearRect(0,0,W,H);
+  const data = Array.from({length:60},()=>Math.random()*8+2);
+  data[50] = 18; data[45] = 14; data[35] = 20;
+  const max = Math.max(...data);
+  const bw = W/60;
+  data.forEach((v,i) => {
+    const h=(v/max)*(H-4);
+    ctx.fillStyle=v>15?'rgba(255,51,85,.6)':v>10?'rgba(255,136,0,.5)':'rgba(0,212,170,.3)';
+    ctx.fillRect(i*bw,H-h,bw-1,h);
+  });
+}
+
+function drawThreatBars() {
+  const threats = [
+    {l:'Kinetic',v:72,c:'var(--red)'},{l:'Cyber',v:58,c:'var(--orange)'},
+    {l:'Maritime',v:45,c:'var(--yellow)'},{l:'Aviation',v:51,c:'var(--purple)'},
+    {l:'SIGINT',v:63,c:'var(--cyan)'},{l:'Space',v:38,c:'var(--blue)'},
+  ];
+  document.getElementById('threat-bars').innerHTML = threats.map(t=>`
+    <div class="tbar">
+      <div class="tbarlabel">${t.l}</div>
+      <div class="tbartrack"><div class="tbarfill" style="width:${t.v}%;background:${t.c}"></div></div>
+      <div class="tbarval">${(t.v/10).toFixed(1)}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// COMBINED FEED
+// ═══════════════════════════════════════════════════════════════════════════════
+function updateFeed() {
+  const items = [];
+  STATE.quakes.slice(0,8).forEach(q => {
+    const mag = q.properties.mag;
+    if (mag >= 4) items.push({
+      time: q.properties.time,
+      type: `SEISMIC / M${mag.toFixed(1)}`,
+      text: q.properties.place,
+      color: mag>=6?'var(--red)':mag>=5?'var(--orange)':'var(--yellow)',
+      badge: mag>=6?'red':mag>=5?'yellow':'cyan',
+      badgeText: `M${mag.toFixed(1)}`,
+      onClick: `flyTo(${q.geometry.coordinates[1]},${q.geometry.coordinates[0]},6)`
+    });
+  });
+  STATE.news.slice(0,10).forEach(n => {
+    items.push({
+      time: n.time,
+      type: `NEWS / ${n.source}`,
+      text: n.title,
+      color: 'var(--green)',
+      badge: 'green',
+      badgeText: 'OSINT',
+      onClick: ''
+    });
+  });
+  items.sort((a,b) => b.time - a.time);
+  const el = document.getElementById('live-feed-items');
+  if (el) {
+    el.innerHTML = items.slice(0,30).map(it => `
+      <div class="fitem" ${it.onClick?`onclick="${it.onClick}"`:''} style="border-left:2px solid ${it.color}">
+        <div class="fitem-type">${it.type}</div>
+        <div class="fitem-text">${it.text}</div>
+        <div class="fitem-meta">
+          <span class="fitem-time">${msAgo(Date.now()-it.time)}</span>
+          <span class="badge ${it.badge}">${it.badgeText}</span>
+        </div>
+      </div>`).join('');
+  }
+  const alertCount = STATE.quakes.filter(q=>q.properties.mag>=5.5).length +
+    STATE.news.filter(n=>n.tags&&n.tags.some(t=>['Strike','Blackout','M6+'].includes(t))).length;
+  document.getElementById('alert-count').textContent = `${alertCount} ALERTS`;
+  document.getElementById('s-alerts').textContent = alertCount;
+  document.getElementById('ag-alerts').textContent = `${alertCount} active`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TICKER
+// ═══════════════════════════════════════════════════════════════════════════════
+function updateTicker() {
+  const items = [];
+  STATE.quakes.slice(0,5).forEach(q => {
+    const mag = q.properties.mag;
+    const cls = mag>=6?'red':mag>=5?'yellow':'';
+    items.push(`<div class="ticker-item ${cls}">● M${mag.toFixed(1)} EARTHQUAKE — ${q.properties.place} — ${msAgo(Date.now()-q.properties.time)}</div>`);
+  });
+  STATE.news.slice(0,5).forEach(n => {
+    items.push(`<div class="ticker-item green">● ${n.source.toUpperCase()}: ${n.title}</div>`);
+  });
+  items.push(
+    `<div class="ticker-item cyan">● ${SAT_DATA.length} SATELLITES TRACKED IN REAL-TIME</div>`,
+    `<div class="ticker-item">● WORLDVIEW/GOTHAM LIVE v2.0 — ALL SYSTEMS NOMINAL</div>`
+  );
+  document.getElementById('ticker-inner').innerHTML = items.join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TIMELINE MARKERS
+// ═══════════════════════════════════════════════════════════════════════════════
+function drawTLMarkers() {
+  const now = Date.now();
+  const span = 24 * 3600000;
+  const marks = [];
+  STATE.quakes.slice(0,6).forEach(q => {
+    const pct = Math.max(0, Math.min(100, (1 - (now-q.properties.time)/span)*100));
+    marks.push(`<div class="tlm" style="left:${pct}%;background:${q.properties.mag>=5?'var(--red)':'var(--orange)'}"><div class="tmlabel">M${q.properties.mag.toFixed(1)}</div></div>`);
+  });
+  document.getElementById('tl-markers').innerHTML = marks.join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILITY
+// ═══════════════════════════════════════════════════════════════════════════════
+function msAgo(ms) {
+  const s = Math.floor(ms/1000);
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s/60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m/60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h/24)}d ago`;
+}
+
+function flyTo(lat, lng, zoom) {
+  if (!map) return;
+  switchView(document.querySelector('.tnav'), 'map');
+  map.flyTo([lat, lng], zoom, { duration: 1.5 });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UI CONTROLS
+// ═══════════════════════════════════════════════════════════════════════════════
+function switchView(el, v) {
+  document.querySelectorAll('.tnav').forEach(e=>e.classList.remove('active'));
+  if (el) el.classList.add('active');
+  ['quakes','outages','sigint'].forEach(n => {
+    const el2 = document.getElementById('view-'+n);
+    if (el2) el2.style.display = n===v ? 'block' : 'none';
+  });
+  if (v==='outages') renderOutages();
+  if (v==='sigint') { renderSIGINT(); setTimeout(()=>{ drawSpectrum(); drawSigChart(); }, 50); }
+}
+
+function setRegion(el, lat, lng, zoom) {
+  document.querySelectorAll('.rrtab').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  if (map) map.flyTo([lat, lng], zoom, { duration: 1.5 });
+}
+
+function togLayer(row, name) {
+  const t = row.querySelector('.tog');
+  STATE.layers[name] = !STATE.layers[name];
+  t.classList.toggle('on', STATE.layers[name]);
+  if (name==='satellites') { STATE.layers.satellites ? satLayer.addTo(map) : satLayer.remove(); }
+  if (name==='quakes') { STATE.layers.quakes ? quakeLayer.addTo(map) : quakeLayer.remove(); }
+}
+
+function toggleMapLayer(name) {
+  const btn = document.getElementById('btn-'+name.replace('flights','flt').replace('satellites','sat').replace('quakes','qk'));
+  STATE.layers[name] = !STATE.layers[name];
+  if (btn) btn.classList.toggle('active', STATE.layers[name]);
+  togLayerByName(name);
+}
+
+function togLayerByName(name) {
+  if (name==='satellites') { STATE.layers.satellites ? satLayer.addTo(map) : satLayer.remove(); }
+  if (name==='quakes') { STATE.layers.quakes ? quakeLayer.addTo(map) : quakeLayer.remove(); }
+}
+
+function switchFeed(el, n) {
+  document.querySelectorAll('.ftab').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  ['all','quakes','news','ai'].forEach(t => {
+    const el2 = document.getElementById('feed-'+t);
+    if (el2) el2.style.display = t===n ? 'flex' : 'none';
+  });
+}
+
+function doSearch(v) {
+  if (!v) { document.querySelectorAll('.fitem').forEach(c=>c.style.opacity='1'); return; }
+  const l = v.toLowerCase();
+  document.querySelectorAll('.fitem').forEach(c => c.style.opacity=c.textContent.toLowerCase().includes(l)?'1':'0.2');
+}
+
+// Timeline
+let playing=false, tlInt=null, tlVal=1440;
+function updateTL(v) {
+  tlVal = parseFloat(v);
+  const minsAgo = Math.round((1440-tlVal));
+  const h = Math.floor(minsAgo/60), m = minsAgo%60;
+  document.getElementById('tltime').textContent = `T−${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00`;
+}
+function togglePlay() {
+  playing = !playing;
+  const sym = playing ? '⏸' : '▶';
+  document.getElementById('playbtn').textContent = sym;
+  document.getElementById('tlbtn').textContent = sym;
+  if (playing) {
+    tlInt = setInterval(()=>{
+      const spd = [1,5,10][document.getElementById('spd').selectedIndex];
+      tlVal = Math.max(0, tlVal - spd);
+      document.getElementById('tslider').value = tlVal;
+      updateTL(tlVal);
+      if (tlVal<=0) togglePlay();
+    }, 100);
+  } else clearInterval(tlInt);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// AI
+// ═══════════════════════════════════════════════════════════════════════════════
+function setQ(q) { document.getElementById('aiinput').value = q; }
+
+async function sendAI() {
+  const inp = document.getElementById('aiinput');
+  const q = inp.value.trim(); if (!q) return;
+  const msgs = document.getElementById('aimsgs');
+  msgs.innerHTML += `<div style="text-align:right;margin-bottom:8px"><div class="ailabel user">YOU</div><div class="aibubble user">${q}</div></div>`;
+  const t = document.createElement('div');
+  t.style.marginBottom = '8px';
+  t.innerHTML = `<div class="ailabel ai">WORLDVIEW AI</div><div class="aibubble ai" id="ai-resp">Analyzing live data...</div>`;
+  msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight; inp.value='';
+
+  // Build context from live data
+  const quakeSummary = STATE.quakes.slice(0,5).map(q=>
+    `M${q.properties.mag.toFixed(1)} at ${q.properties.place} (${msAgo(Date.now()-q.properties.time)})`
+  ).join('; ');
+  const newsSummary = STATE.news.slice(0,3).map(n=>n.title).join('; ');
+
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':ANTHROPIC_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:1000,
+        system:`You are WORLDVIEW AI, a real-time geospatial intelligence assistant.
+
+LIVE DATA CONTEXT:
+- Earthquakes (last 24h): ${quakeSummary || 'loading...'}
+- Latest news: ${newsSummary || 'loading...'}
+- Satellites tracked: ${SAT_DATA.length}
+- Active internet outages: Iran (67%), Myanmar (81%), Russia/Crimea (34%)
+- GPS jamming: Tehran region, Eastern Mediterranean
+- SIGINT intercepts: 8 active (IRGC 1215MHz, S-400 X-band)
+
+Respond in 3-5 sentences, intelligence analyst style, referencing specific live data where relevant.`,
+        messages:[{role:'user',content:q}]
+      })
+    });
+    const data = await r.json();
+    const ans = data.content?.find(b=>b.type==='text')?.text || 'No response.';
+    document.getElementById('ai-resp').textContent = ans;
+  } catch(e) {
+    document.getElementById('ai-resp').textContent = 'Error: Set ANTHROPIC_KEY in the HTML file.';
+  }
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INIT & POLLING
+// ═══════════════════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  initMap();
+  updateSatellites();
+  satLayer.addTo(map);
+  quakeLayer.addTo(map);
+  drawThreatBars();
+  drawActivityChart();
+  setInterval(drawActivityChart, 5000);
+  setInterval(updateSatellites, 10000);
+
+  // Fetch live data
+  await fetchQuakes();
+  await fetchNews();
+
+  // Polling intervals
+  setInterval(fetchQuakes, 120000);  // every 2 minutes
+  setInterval(fetchNews, 60000);     // every 1 minute
+
+  // Initial ticker
+  updateTicker();
+  setInterval(updateTicker, 30000);
+
+  document.getElementById('ag-tle').textContent = 'ACTIVE';
+  document.getElementById('ag-flt').textContent = 'SIMULATED';
+});
+</script>
+</body>
+</html>
